@@ -6,9 +6,9 @@
 
 ## Installation
 
-### Installation rapide
+### Quick Install
 
-Copie-colle simplement cette commande :
+Simply run:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/install.sh -o install.sh
@@ -16,42 +16,43 @@ chmod +x install.sh
 sudo ./install.sh
 ```
 
-L'installateur va automatiquement :
+The installer will automatically:
 
-* vérifier les droits administrateur ;
-* installer les dépendances nécessaires ;
-* télécharger la dernière version de Proton-CLI ;
-* vérifier sa syntaxe avant installation ;
-* installer `proton-cli` dans `/usr/local/bin` ;
-* créer les dossiers nécessaires dans le dossier utilisateur.
+* Check for administrator privileges
+* Install the required dependencies
+* Download the latest Proton-CLI version
+* Verify the script syntax before installation
+* Install `proton-cli` to `/usr/local/bin`
+* Create the required Proton-CLI directories in the user's home directory
 
-### Vérifier l'installation
+### Verify the Installation
 
 ```bash
 proton-cli version
 ```
 
-Pour effectuer un diagnostic :
+Run a system diagnostic with:
 
 ```bash
 proton-cli doctor
 ```
 
-### Installer GE-Proton
+### Install GE-Proton
 
-Une fois Proton-CLI installé :
+Once Proton-CLI is installed:
 
 ```bash
 proton-cli install
 ```
 
-### Désinstaller
+### Uninstall
 
-Pour supprimer complètement Proton-CLI :
+To completely remove Proton-CLI:
 
 ```bash
 sudo proton-cli uninstall
 ```
+
 
 
 The goal is simple: make Proton usable outside the Steam graphical interface while keeping the experience fast, scriptable and easy to use.
