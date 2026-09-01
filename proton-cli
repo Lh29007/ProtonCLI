@@ -3,615 +3,653 @@
 set -eu
 
 # ============================================================
-#                    PROTON-CLI
+
+# PROTON-CLI
+
+# Version 0.5.2
+
 # ============================================================
 
-BASE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+VERSION="0.5.2"
+
+# ------------------------------------------------------------
+
+# Répertoires utilisateur
+
+# ------------------------------------------------------------
+
+BASE="${XDG_DATA_HOME:-"$HOME/.local/share"}/proton-cli"
 
 RUNTIMES="$BASE/runtimes"
 PREFIXES="$BASE/prefixes"
 GAMES="$BASE/games"
 CACHE="$BASE/cache"
 LOGS="$BASE/logs"
-CONFIG="$BASE/config"
 
-VERSION="0.5.0"
+CONFIG="${XDG_CONFIG_HOME:-"$HOME/.config"}/proton-cli"
+
+# ------------------------------------------------------------
+
+# Création automatique de l'arborescence
+
+# ------------------------------------------------------------
+
+mkdir -p "$RUNTIMES"
+mkdir -p "$PREFIXES"
+mkdir -p "$GAMES"
+mkdir -p "$CACHE"
+mkdir -p "$LOGS"
+mkdir -p "$CONFIG"
 
 # ============================================================
+
 # Fonctions
+
 # ============================================================
 
 die()
 {
-    echo ""
-    echo "proton-cli: $*" >&2
-    exit 1
+echo ""
+echo "proton-cli: $*" >&2
+exit 1
 }
 
 usage()
 {
-    printf '%s\n' \
-        "Proton-CLI $VERSION" \
-        "" \
-        "Usage :" \
-        "" \
-        "  proton-cli install" \
-        "      Installe automatiquement le dernier GE-Proton" \
-        "" \
-        "  proton-cli update" \
-        "      Met à jour GE-Proton" \
-        "" \
-        "  proton-cli list" \
-        "      Liste les runtimes et prefixes" \
-        "" \
-        "  proton-cli remove <runtime>" \
-        "      Supprime un runtime" \
-        "" \
-        "  proton-cli run <jeu.exe> [arguments]" \
-        "      Lance un programme Windows avec Proton" \
-        "" \
-        "  proton-cli prefix <nom>" \
-        "      Crée un prefix" \
-        "" \
-        "  proton-cli doctor" \
-        "      Vérifie le système" \
-        "" \
-        "  proton-cli version" \
-        "      Affiche la version"
+printf '%s\n' 
+"Proton-CLI $VERSION" 
+"" 
+"Usage :" 
+"" 
+"  proton-cli install" 
+"      Installe le dernier GE-Proton" 
+"" 
+"  proton-cli update" 
+"      Met à jour GE-Proton" 
+"" 
+"  proton-cli list" 
+"      Liste les runtimes et prefixes" 
+"" 
+"  proton-cli remove <runtime>" 
+"      Supprime un runtime" 
+"" 
+"  proton-cli run <jeu.exe> [arguments]" 
+"      Lance un programme Windows avec Proton" 
+"" 
+"  proton-cli prefix <nom>" 
+"      Crée un prefix" 
+"" 
+"  proton-cli doctor" 
+"      Vérifie le système" 
+"" 
+"  proton-cli version" 
+"      Affiche la version"
 }
 
 require()
 {
-    if ! command -v "$1" >/dev/null 2>&1
-    then
-        die "Commande manquante : $1"
-    fi
+if ! command -v "$1" >/dev/null 2>&1
+then
+die "Commande manquante : $1"
+fi
 }
 
 # ============================================================
+
 # Trouver un runtime installé
+
 # ============================================================
 
 find_runtime()
 {
-    for runtime in "$RUNTIMES"/*
-    do
-        if [ -f "$runtime/proton" ]
-        then
-            printf '%s\n' "$runtime"
-            return 0
-        fi
-    done
+for runtime in "$RUNTIMES"/*
+do
+if [ -f "$runtime/proton" ]
+then
+printf '%s\n' "$runtime"
+return 0
+fi
+done
 
-    return 1
+```
+return 1
+```
+
 }
 
 # ============================================================
+
 # Installation GE-Proton
+
 # ============================================================
 
 install_ge()
 {
-    require wget
-    require tar
-    require grep
-    require sed
-    require head
-    require basename
+require wget
+require tar
+require grep
+require sed
+require head
+require basename
+require rm
+require mkdir
 
-    ARCH="$(uname -m)"
+```
+ARCH="$(uname -m)"
 
-    case "$ARCH" in
+case "$ARCH" in
+    x86_64|amd64)
+        ARCH_NAME="x86_64"
+        ;;
+    aarch64|arm64)
+        ARCH_NAME="aarch64"
+        ;;
+    *)
+        die "Architecture non supportée : $ARCH"
+        ;;
+esac
 
-        x86_64|amd64)
-            ARCH_NAME="x86_64"
-            ;;
+echo "======================================"
+echo " Proton-CLI Runtime Installer"
+echo "======================================"
+echo ""
+echo "[+] Architecture : $ARCH_NAME"
+echo "[+] Recherche de GE-Proton..."
+echo ""
 
-        aarch64|arm64)
-            ARCH_NAME="aarch64"
-            ;;
+API="https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
 
-        *)
-            die "Architecture non supportée : $ARCH"
-            ;;
+JSON="$CACHE/ge-proton.json"
 
-    esac
+if ! wget -q -O "$JSON" "$API"
+then
+    die "Impossible de contacter GitHub."
+fi
 
-    echo "======================================"
-    echo " Proton-CLI Runtime Installer"
-    echo "======================================"
+if [ ! -s "$JSON" ]
+then
+    die "GitHub a retourné une réponse vide."
+fi
+
+TAG="$(
+    sed -n \
+        's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' \
+        "$JSON" |
+    head -n 1
+)"
+
+if [ -z "$TAG" ]
+then
+    die "Impossible de déterminer la version GE-Proton."
+fi
+
+echo "[+] Version : $TAG"
+echo ""
+
+URL="$(
+    sed -n \
+        's/.*"browser_download_url":[[:space:]]*"\([^"]*\.tar\.gz\)".*/\1/p' \
+        "$JSON" |
+    grep -E "GE-Proton.*-${ARCH_NAME}\.tar\.gz$" |
+    head -n 1
+)"
+
+if [ -z "$URL" ]
+then
+    echo "Archives disponibles :"
     echo ""
-    echo "[+] Architecture : $ARCH_NAME"
-    echo "[+] Recherche de GE-Proton..."
+
+    sed -n \
+        's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' \
+        "$JSON"
+
     echo ""
 
-    API="https://api.github.com/repos/GloriousEggroll/proton-ge-custom/releases/latest"
+    die "Aucune archive compatible trouvée pour $ARCH_NAME."
+fi
 
-    JSON="$CACHE/ge-proton.json"
+FILE="$(basename "$URL")"
+NAME="${FILE%.tar.gz}"
 
-    wget \
-        -q \
+ARCHIVE="$CACHE/$FILE"
+DEST="$RUNTIMES/$NAME"
+
+echo "[+] Archive : $FILE"
+echo "[+] Destination : $DEST"
+echo ""
+
+if [ -f "$ARCHIVE" ]
+then
+    echo "[+] Archive déjà présente."
+else
+    echo "[+] Téléchargement..."
+    echo ""
+
+    if ! wget \
         --show-progress \
-        -O "$JSON" \
-        "$API" \
-        || die "Impossible de contacter GitHub."
-
-    # --------------------------------------------------------
-    # Récupération du tag
-    # --------------------------------------------------------
-
-    TAG="$(
-        sed -n \
-            's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' \
-            "$JSON" |
-        head -n 1
-    )"
-
-    [ -n "$TAG" ] ||
-        die "Impossible de déterminer la version GE-Proton."
-
-    echo "[+] Version : $TAG"
-    echo ""
-
-    # --------------------------------------------------------
-    # Recherche de l'archive correspondant à l'architecture
-    # --------------------------------------------------------
-
-    URL="$(
-        sed -n \
-            's/.*"browser_download_url":[[:space:]]*"\([^"]*\.tar\.gz\)".*/\1/p' \
-            "$JSON" |
-        grep -E "GE-Proton[0-9]+-[0-9]+-${ARCH_NAME}\.tar\.gz$" |
-        head -n 1
-    )"
-
-    # --------------------------------------------------------
-    # Si le filtre n'a rien trouvé, deuxième méthode
-    # --------------------------------------------------------
-
-    if [ -z "$URL" ]
+        -O "$ARCHIVE" \
+        "$URL"
     then
-
-        URL="$(
-            sed -n \
-                's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' \
-                "$JSON" |
-            grep "${ARCH_NAME}.tar.gz" |
-            head -n 1
-        )"
-
+        rm -f "$ARCHIVE"
+        die "Échec du téléchargement."
     fi
+fi
 
-    # --------------------------------------------------------
-    # Toujours rien ?
-    # --------------------------------------------------------
+if [ ! -s "$ARCHIVE" ]
+then
+    die "L'archive est vide."
+fi
 
-    if [ -z "$URL" ]
-    then
+echo ""
+echo "[+] Vérification de l'archive..."
 
-        echo ""
-        echo "Archives disponibles :"
-        echo ""
+if ! tar -tzf "$ARCHIVE" >/dev/null 2>&1
+then
+    rm -f "$ARCHIVE"
+    die "L'archive téléchargée est invalide."
+fi
 
-        sed -n \
-            's/.*"browser_download_url":[[:space:]]*"\([^"]*\)".*/\1/p' \
-            "$JSON"
+echo "[OK] Archive valide."
 
-        echo ""
+echo "[+] Extraction..."
 
-        die "Aucune archive compatible trouvée pour $ARCH_NAME."
-    fi
+rm -rf "$DEST"
+mkdir -p "$DEST"
 
-    FILE="$(basename "$URL")"
+if ! tar \
+    -xzf "$ARCHIVE" \
+    -C "$DEST" \
+    --strip-components=1
+then
+    rm -rf "$DEST"
+    die "Échec de l'extraction."
+fi
 
-    NAME="${FILE%.tar.gz}"
-
-    ARCHIVE="$CACHE/$FILE"
-
-    DEST="$RUNTIMES/$NAME"
-
-    echo "[+] Archive : $FILE"
-    echo "[+] Destination : $DEST"
+if [ ! -f "$DEST/proton" ]
+then
     echo ""
-
-    # --------------------------------------------------------
-    # Téléchargement
-    # --------------------------------------------------------
-
-    if [ -f "$ARCHIVE" ]
-    then
-
-        echo "[+] Archive déjà présente."
-
-    else
-
-        echo "[+] Téléchargement..."
-        echo ""
-
-        wget \
-            --show-progress \
-            -O "$ARCHIVE" \
-            "$URL" \
-            || die "Échec du téléchargement."
-
-    fi
-
-    # --------------------------------------------------------
-    # Vérification
-    # --------------------------------------------------------
-
+    echo "Contenu extrait :"
+    find "$DEST" -maxdepth 2 -type f | head -40
     echo ""
-    echo "[+] Vérification de l'archive..."
-
-    tar \
-        -tzf "$ARCHIVE" \
-        >/dev/null 2>&1 \
-        || die "L'archive téléchargée est invalide."
-
-    # --------------------------------------------------------
-    # Extraction
-    # --------------------------------------------------------
-
-    echo "[+] Extraction..."
 
     rm -rf "$DEST"
 
-    mkdir -p "$DEST"
+    die "Le fichier proton est introuvable."
+fi
 
-    tar \
-        -xzf "$ARCHIVE" \
-        -C "$DEST" \
-        --strip-components=1
+chmod +x "$DEST/proton"
 
-    # --------------------------------------------------------
-    # Vérification du runtime
-    # --------------------------------------------------------
+echo ""
+echo "======================================"
+echo "       GE-Proton installé !"
+echo "======================================"
+echo ""
+echo "Version : $TAG"
+echo "Runtime : $NAME"
+echo "Path    : $DEST"
+echo ""
+```
 
-    if [ ! -f "$DEST/proton" ]
-    then
-
-        echo ""
-        echo "Contenu extrait :"
-        echo ""
-
-        find "$DEST" -maxdepth 2 -type f | head -40
-
-        echo ""
-
-        die "Le fichier proton est introuvable."
-    fi
-
-    chmod +x "$DEST/proton"
-
-    echo ""
-    echo "======================================"
-    echo "       GE-Proton installé !"
-    echo "======================================"
-    echo ""
-    echo "Version : $TAG"
-    echo "Runtime : $NAME"
-    echo "Path    : $DEST"
-    echo ""
 }
 
 # ============================================================
+
 # Update
+
 # ============================================================
 
 update_ge()
 {
-    echo "======================================"
-    echo "       Proton-CLI Update"
-    echo "======================================"
-    echo ""
+echo "======================================"
+echo "       Proton-CLI Update"
+echo "======================================"
+echo ""
 
-    install_ge
+```
+install_ge
+```
+
 }
 
 # ============================================================
+
 # Remove
+
 # ============================================================
 
 remove_runtime()
 {
-    NAME="${1:-}"
+NAME="${1:-}"
 
-    [ -n "$NAME" ] ||
-        die "Utilisation : proton-cli remove <runtime>"
+```
+if [ -z "$NAME" ]
+then
+    die "Utilisation : proton-cli remove <runtime>"
+fi
 
-    TARGET="$RUNTIMES/$NAME"
+TARGET="$RUNTIMES/$NAME"
 
-    [ -d "$TARGET" ] ||
-        die "Runtime introuvable : $NAME"
+if [ ! -d "$TARGET" ]
+then
+    die "Runtime introuvable : $NAME"
+fi
 
-    echo "[+] Suppression de : $NAME"
+echo "[+] Suppression de : $NAME"
 
-    rm -rf "$TARGET"
+rm -rf "$TARGET"
 
-    echo "✓ Runtime supprimé."
+echo "[OK] Runtime supprimé."
+```
+
 }
 
 # ============================================================
+
 # Prefix
+
 # ============================================================
 
 create_prefix()
 {
-    NAME="${1:-}"
+NAME="${1:-}"
 
-    [ -n "$NAME" ] ||
-        die "Utilisation : proton-cli prefix <nom>"
+```
+if [ -z "$NAME" ]
+then
+    die "Utilisation : proton-cli prefix <nom>"
+fi
 
-    PREFIX="$PREFIXES/$NAME"
+PREFIX="$PREFIXES/$NAME"
 
-    mkdir -p "$PREFIX/pfx"
+if [ -d "$PREFIX" ]
+then
+    echo "[+] Prefix déjà existant : $NAME"
+    echo "    $PREFIX"
+    return 0
+fi
 
-    echo "======================================"
-    echo " Prefix créé"
-    echo "======================================"
-    echo ""
-    echo "Nom  : $NAME"
-    echo "Path : $PREFIX"
-    echo ""
+mkdir -p "$PREFIX/pfx"
+
+echo "======================================"
+echo " Prefix créé"
+echo "======================================"
+echo ""
+echo "Nom  : $NAME"
+echo "Path : $PREFIX"
+echo ""
+```
+
 }
 
 # ============================================================
+
 # Run
+
 # ============================================================
 
 run_game()
 {
-    if [ "$#" -lt 1 ]
-    then
-        die "Utilisation : proton-cli run <jeu.exe> [arguments]"
-    fi
+if [ "$#" -lt 1 ]
+then
+die "Utilisation : proton-cli run <jeu.exe> [arguments]"
+fi
 
-    GAME="$1"
-    shift
+```
+GAME="$1"
+shift
 
-    [ -f "$GAME" ] ||
-        die "Fichier introuvable : $GAME"
+if [ ! -f "$GAME" ]
+then
+    die "Fichier introuvable : $GAME"
+fi
 
-    RUNTIME="$(find_runtime || true)"
+RUNTIME="$(find_runtime || true)"
 
-    if [ -z "$RUNTIME" ]
-    then
+if [ -z "$RUNTIME" ]
+then
+    echo ""
+    echo "Aucun runtime Proton installé."
+    echo ""
+    echo "Lance :"
+    echo ""
+    echo "  proton-cli install"
+    echo ""
+    exit 1
+fi
 
-        echo ""
-        echo "Aucun runtime Proton installé."
-        echo ""
-        echo "Lance :"
-        echo ""
-        echo "  proton-cli install"
-        echo ""
-
-        exit 1
-    fi
-
+if ! command -v realpath >/dev/null 2>&1
+then
+    GAME="$(cd "$(dirname "$GAME")" && pwd)/$(basename "$GAME")"
+else
     GAME="$(realpath "$GAME")"
+fi
 
-    GAME_NAME="$(basename "$GAME")"
-    GAME_NAME="${GAME_NAME%.*}"
+GAME_NAME="$(basename "$GAME")"
+GAME_NAME="${GAME_NAME%.*}"
 
-    PREFIX="$PREFIXES/$GAME_NAME"
+PREFIX="$PREFIXES/$GAME_NAME"
 
-    mkdir -p "$PREFIX"
-    mkdir -p "$PREFIX/pfx"
-    mkdir -p "$LOGS"
+mkdir -p "$PREFIX"
+mkdir -p "$PREFIX/pfx"
+mkdir -p "$LOGS"
 
-    # --------------------------------------------------------
-    # Variables utilisées par Proton
-    # --------------------------------------------------------
+export STEAM_COMPAT_DATA_PATH="$PREFIX"
+export STEAM_COMPAT_CLIENT_INSTALL_PATH="$BASE"
+export WINEPREFIX="$PREFIX/pfx"
 
-    export STEAM_COMPAT_DATA_PATH="$PREFIX"
+LOG="$LOGS/$GAME_NAME.log"
 
-    export STEAM_COMPAT_CLIENT_INSTALL_PATH="$BASE"
+echo "======================================"
+echo " Proton-CLI"
+echo "======================================"
+echo ""
+echo "Runtime : $(basename "$RUNTIME")"
+echo "Game    : $GAME"
+echo "Prefix  : $PREFIX"
+echo "Log     : $LOG"
+echo ""
 
-    export WINEPREFIX="$PREFIX/pfx"
+cd "$(dirname "$GAME")"
 
-    LOG="$LOGS/$GAME_NAME.log"
+"$RUNTIME/proton" run "$GAME" "$@" 2>&1 | tee "$LOG"
 
-    echo "======================================"
-    echo " Proton-CLI"
-    echo "======================================"
-    echo ""
-    echo "Runtime : $(basename "$RUNTIME")"
-    echo "Game    : $GAME"
-    echo "Prefix  : $PREFIX"
-    echo "Log     : $LOG"
-    echo ""
+echo ""
+echo "[OK] Programme terminé."
+```
 
-    cd "$(dirname "$GAME")"
-
-    "$RUNTIME/proton" run "$GAME" "$@" 2>&1 | tee "$LOG"
-
-    echo ""
-    echo "✓ Programme terminé."
 }
 
 # ============================================================
+
 # List
+
 # ============================================================
 
 list_all()
 {
-    echo "======================================"
-    echo " Proton-CLI"
-    echo "======================================"
-    echo ""
+echo "======================================"
+echo " Proton-CLI"
+echo "======================================"
+echo ""
 
-    echo "Runtimes :"
-    echo ""
+```
+echo "Runtimes :"
+echo ""
 
-    FOUND=0
+FOUND=0
 
-    for runtime in "$RUNTIMES"/*
-    do
-
-        if [ -f "$runtime/proton" ]
-        then
-
-            echo "  ✓ $(basename "$runtime")"
-
-            FOUND=1
-
-        fi
-
-    done
-
-    if [ "$FOUND" -eq 0 ]
+for runtime in "$RUNTIMES"/*
+do
+    if [ -f "$runtime/proton" ]
     then
-        echo "  Aucun runtime installé"
+        echo "  [OK] $(basename "$runtime")"
+        FOUND=1
     fi
+done
 
-    echo ""
+if [ "$FOUND" -eq 0 ]
+then
+    echo "  Aucun runtime installé"
+fi
 
-    echo "Prefixes :"
-    echo ""
+echo ""
+echo "Prefixes :"
+echo ""
 
-    FOUND=0
+FOUND=0
 
-    for prefix in "$PREFIXES"/*
-    do
-
-        if [ -d "$prefix" ]
-        then
-
-            echo "  ✓ $(basename "$prefix")"
-
-            FOUND=1
-
-        fi
-
-    done
-
-    if [ "$FOUND" -eq 0 ]
+for prefix in "$PREFIXES"/*
+do
+    if [ -d "$prefix" ]
     then
-        echo "  Aucun prefix"
+        echo "  [OK] $(basename "$prefix")"
+        FOUND=1
     fi
+done
 
-    echo ""
+if [ "$FOUND" -eq 0 ]
+then
+    echo "  Aucun prefix"
+fi
+
+echo ""
+```
+
 }
 
 # ============================================================
+
 # Doctor
+
 # ============================================================
 
 doctor()
 {
-    echo "======================================"
-    echo " Proton-CLI Doctor"
-    echo "======================================"
-    echo ""
+echo "======================================"
+echo " Proton-CLI Doctor"
+echo "======================================"
+echo ""
 
-    echo "Commandes :"
-    echo ""
+```
+echo "Répertoires :"
+echo ""
 
-    for command in \
-        wine \
-        vulkaninfo \
-        git \
-        curl \
-        wget \
-        tar
-    do
+echo "  Data   : $BASE"
+echo "  Config : $CONFIG"
+echo "  Cache  : $CACHE"
+echo "  Logs   : $LOGS"
+echo "  Prefix : $PREFIXES"
+echo "  Runtime: $RUNTIMES"
 
-        if command -v "$command" >/dev/null 2>&1
-        then
-            echo "✓ $command"
-        else
-            echo "✗ $command"
-        fi
+echo ""
+echo "Commandes :"
+echo ""
 
-    done
-
-    echo ""
-
-    echo "Système :"
-    echo ""
-
-    echo "Architecture : $(uname -m)"
-    echo "Kernel       : $(uname -r)"
-
-    echo ""
-
-    echo "Runtime :"
-
-    if RUNTIME="$(find_runtime 2>/dev/null)"
+for command in \
+    vulkaninfo \
+    git \
+    curl \
+    wget \
+    tar
+do
+    if command -v "$command" >/dev/null 2>&1
     then
-
-        echo "✓ $(basename "$RUNTIME")"
-
+        echo "  [OK] $command"
     else
-
-        echo "✗ Aucun runtime"
-
+        echo "  [ABSENT] $command"
     fi
+done
 
-    echo ""
+echo ""
+echo "Système :"
+echo ""
+
+echo "  Architecture : $(uname -m)"
+echo "  Kernel       : $(uname -r)"
+echo "  Shell        : $SHELL"
+
+echo ""
+echo "Runtime :"
+
+if RUNTIME="$(find_runtime 2>/dev/null)"
+then
+    echo "  [OK] $(basename "$RUNTIME")"
+else
+    echo "  [ABSENT] Aucun runtime"
+fi
+
+echo ""
+```
+
 }
 
 # ============================================================
+
 # Version
+
 # ============================================================
 
 version()
 {
-    echo "proton-cli $VERSION"
+echo "proton-cli $VERSION"
 }
 
 # ============================================================
+
 # Main
+
 # ============================================================
 
 COMMAND="${1:-help}"
 
 case "$COMMAND" in
 
-    install)
-        install_ge
-        ;;
+```
+install)
+    install_ge
+    ;;
 
-    update)
-        update_ge
-        ;;
+update)
+    update_ge
+    ;;
 
-    remove)
-        shift
-        remove_runtime "$@"
-        ;;
+remove)
+    shift
+    remove_runtime "$@"
+    ;;
 
-    run)
-        shift
-        run_game "$@"
-        ;;
+run)
+    shift
+    run_game "$@"
+    ;;
 
-    prefix)
-        shift
-        create_prefix "$@"
-        ;;
+prefix)
+    shift
+    create_prefix "$@"
+    ;;
 
-    list)
-        list_all
-        ;;
+list)
+    list_all
+    ;;
 
-    doctor)
-        doctor
-        ;;
+doctor)
+    doctor
+    ;;
 
-    version|--version|-v)
-        version
-        ;;
+version|--version|-v)
+    version
+    ;;
 
-    help|--help|-h)
-        usage
-        ;;
+help|--help|-h)
+    usage
+    ;;
 
-    *)
-        echo "Commande inconnue : $COMMAND"
-        echo ""
-        usage
-        exit 1
-        ;;
+*)
+    echo "Commande inconnue : $COMMAND"
+    echo ""
+    usage
+    exit 1
+    ;;
+```
 
 esac
