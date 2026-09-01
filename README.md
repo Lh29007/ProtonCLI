@@ -4,9 +4,55 @@
 
 **Proton-CLI** is a lightweight command-line launcher designed to run Windows applications and games using **Valve Proton** or compatible Proton builds such as **GE-Proton**.
 
-**install script**
-curl -fsSL https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/install.sh -o install.sh chmod +x install.sh sudo ./install.sh
-this should work
+## Installation
+
+### Installation rapide
+
+Copie-colle simplement cette commande :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/install.sh -o install.sh
+chmod +x install.sh
+sudo ./install.sh
+```
+
+L'installateur va automatiquement :
+
+* vérifier les droits administrateur ;
+* installer les dépendances nécessaires ;
+* télécharger la dernière version de Proton-CLI ;
+* vérifier sa syntaxe avant installation ;
+* installer `proton-cli` dans `/usr/local/bin` ;
+* créer les dossiers nécessaires dans le dossier utilisateur.
+
+### Vérifier l'installation
+
+```bash
+proton-cli version
+```
+
+Pour effectuer un diagnostic :
+
+```bash
+proton-cli doctor
+```
+
+### Installer GE-Proton
+
+Une fois Proton-CLI installé :
+
+```bash
+proton-cli install
+```
+
+### Désinstaller
+
+Pour supprimer complètement Proton-CLI :
+
+```bash
+sudo proton-cli uninstall
+```
+
 
 The goal is simple: make Proton usable outside the Steam graphical interface while keeping the experience fast, scriptable and easy to use.
 
