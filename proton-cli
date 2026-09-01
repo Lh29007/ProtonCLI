@@ -650,6 +650,5 @@ help|--help|-h)
     usage
     exit 1
     ;;
-```
 
 esac
