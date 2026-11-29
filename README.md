@@ -1,428 +1,106 @@
 # Proton-CLI
 
-> Run Windows games with Proton directly from the command line — without launching the Steam client.
+Proton-CLI runs Windows programs and games with Proton (GE-Proton) from the
+command line, without the Steam client.
 
-**Proton-CLI** is a lightweight command-line launcher designed to run Windows applications and games using **Valve Proton** or compatible Proton builds such as **GE-Proton**.
+Status: early development. Commands and file layout may change.
 
 ## Installation
 
-### Quick Install
+Download the installer, then run it with sudo. It installs `proton-cli` to
+`/usr/local/bin`.
 
-Simply run:
-
-```bash
+```sh
 curl -fsSL https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/install.sh -o install.sh
-chmod +x install.sh
-sudo ./install.sh
+sudo sh install.sh
 ```
 
-The installer will automatically:
+Or from a clone:
 
-* Check for administrator privileges
-* Install the required dependencies
-* Download the latest Proton-CLI version
-* Verify the script syntax before installation
-* Install `proton-cli` to `/usr/local/bin`
-* Create the required Proton-CLI directories in the user's home directory
+```sh
+git clone https://github.com/Lh29007/ProtonCLI.git
+cd ProtonCLI
+sudo sh install.sh
+```
 
-### Verify the Installation
+Check the installation:
 
-```bash
+```sh
 proton-cli version
-```
-
-Run a system diagnostic with:
-
-```bash
 proton-cli doctor
 ```
 
-### Install GE-Proton
+## Usage
 
-Once Proton-CLI is installed:
+Install the latest GE-Proton runtime:
 
-```bash
+```sh
 proton-cli install
 ```
 
-### Uninstall
+Run a Windows program:
 
-To completely remove Proton-CLI:
-
-```bash
-sudo proton-cli uninstall
+```sh
+proton-cli run "/path/to/game.exe"
+proton-cli run "/path/to/setup.exe" /S
 ```
 
+Other commands:
 
-
-The goal is simple: make Proton usable outside the Steam graphical interface while keeping the experience fast, scriptable and easy to use.
-
-> 🚧 **Status: Early development**
->
-> Proton-CLI is currently experimental. Features, commands and configuration formats may change.
-
----
-
-## ✨ Features
-
-* 🎮 Run Windows `.exe` applications with Proton
-* ⚡ Command-line focused
-* 🧩 Support for GE-Proton runtimes
-* 📦 Automatic Proton runtime installation
-* 🗂️ Separate Wine/Proton prefixes for games
-* 📝 Per-game logs
-* 🔍 Dependency and environment diagnostics
-* 🐧 Designed for Linux
-* 💻 Works independently from the Steam graphical client
-
----
-
-## 🚀 Quick Start
-
-Clone the repository:
-
-```bash
-git clone https://github.com/Lh29007/proton-cli.git
-cd proton-cli
+```sh
+proton-cli update               # update GE-Proton
+proton-cli list                 # list installed runtimes and prefixes
+proton-cli remove <runtime>     # remove a runtime
+proton-cli prefix <name>        # create a prefix
+proton-cli doctor               # check the system
+proton-cli version              # show the version
+proton-cli uninstall            # remove proton-cli and its data (uses sudo)
+proton-cli help                 # show the usage
 ```
 
-Make the launcher executable:
+## How it works
 
-```bash
-chmod +x proton-cli
-```
+- `run` names the prefix after the executable, without its extension. For
+  `game.exe`, the prefix is `~/.local/share/proton-cli/prefixes/game`.
+- Each game has its own Wine prefix, so Windows settings do not mix between games.
+- Program output is written to a log file, which is printed when the program exits.
+  The log for `game.exe` is `~/.local/share/proton-cli/logs/game.log`.
+- `run` waits until the program exits.
 
-Check your system:
+## Files
 
-```bash
-./proton-cli doctor
-```
+| Path | Content |
+| --- | --- |
+| `~/.local/share/proton-cli/runtimes/` | installed Proton runtimes |
+| `~/.local/share/proton-cli/prefixes/` | one Wine prefix per program |
+| `~/.local/share/proton-cli/cache/` | downloaded release metadata |
+| `~/.local/share/proton-cli/logs/` | one log per program |
+| `~/.config/proton-cli/` | created on first run; not used yet |
 
-Install a Proton runtime:
+`proton-cli doctor` prints these paths for your system.
 
-```bash
-./proton-cli install
-```
+## Requirements
 
-Then run a Windows executable:
+- Linux on x86_64 or aarch64
+- `curl`, `tar`, `gzip`, `file` and `git` (checked by `doctor`)
+- Graphics drivers that support what the program needs (Vulkan for DirectX translation)
 
-```bash
-./proton-cli run /path/to/game.exe
-```
+## Limitations
 
----
+- The runtime archive is checked for a valid format, but not for a checksum or signature.
+- Prefixes cannot yet be deleted or reset through the CLI.
+- Only one runtime is used at a time: `run` picks the first runtime found.
 
-## 🎮 Example
+## Planned
 
-For example:
+- Steam game detection
+- Choosing a runtime per program
+- Prefix reset and deletion
+- Integration with protontricks or umu
 
-```bash
-./proton-cli run "/path/to/DELTARUNE.exe"
-```
+## License
 
-Proton-CLI creates an isolated prefix for the game and launches it through the selected Proton runtime.
+MIT. See [LICENSE](LICENSE).
 
-Example output:
-
-```text
-======================================
-             Proton-CLI
-======================================
-
-Runtime : GE-Proton11-6-x86_64
-Game    : /path/to/DELTARUNE.exe
-Prefix  : ./prefixes/DELTARUNE
-Log     : ./logs/DELTARUNE.log
-
-fsync: up and running.
-```
-
----
-
-## 🧰 Commands
-
-The command interface is currently evolving.
-
-### `doctor`
-
-Check the local environment and required dependencies:
-
-```bash
-./proton-cli doctor
-```
-
-Example:
-
-```text
-✓ wine
-✓ git
-✓ wget
-✓ Runtime directory
-✓ Prefix directory
-
-Architecture: x86_64
-Kernel: Linux
-```
-
----
-
-### `install`
-
-Download and install a compatible Proton runtime:
-
-```bash
-./proton-cli install
-```
-
-The installer detects the system architecture and downloads the appropriate runtime.
-
----
-
-### `list`
-
-List installed Proton runtimes:
-
-```bash
-./proton-cli list
-```
-
----
-
-### `run`
-
-Run a Windows executable:
-
-```bash
-./proton-cli run "/path/to/game.exe"
-```
-
-Proton-CLI automatically creates or reuses a prefix for the application.
-
----
-
-## 📁 Directory Structure
-
-A typical Proton-CLI installation looks like:
-
-```text
-proton-cli/
-├── proton-cli
-├── proton-setup.sh
-├── README.md
-├── .gitignore
-│
-├── runtimes/
-│   └── GE-Proton11-6-x86_64/
-│
-├── prefixes/
-│   └── DELTARUNE/
-│
-├── cache/
-│
-└── logs/
-    └── DELTARUNE.log
-```
-
-Runtime files, prefixes, caches and logs are local files and should **not** be committed to Git.
-
----
-
-## 🧩 Proton Runtimes
-
-Proton-CLI is designed to work with Proton-compatible runtimes.
-
-Examples include:
-
-* Valve Proton
-* GE-Proton
-* Other compatible Proton builds
-
-The runtime is responsible for the actual Windows compatibility layer.
-
-Proton-CLI acts as the command-line launcher and management layer around it.
-
----
-
-## 🗂️ Prefixes
-
-Each game can have its own Proton/Wine prefix.
-
-For example:
-
-```text
-prefixes/
-└── DELTARUNE/
-```
-
-This keeps the Windows environment of one game separate from another.
-
-Prefixes can contain:
-
-* Windows registry files
-* Wine configuration
-* Installed Windows components
-* Application-specific data
-
-Because prefixes can become large, they are ignored by Git.
-
----
-
-## 📝 Logs
-
-Game logs are stored in:
-
-```text
-logs/
-```
-
-For example:
-
-```text
-logs/DELTARUNE.log
-```
-
-When a game fails to start, the log is one of the first things to check.
-
-```bash
-tail -100 logs/DELTARUNE.log
-```
-
----
-
-## 🖥️ Requirements
-
-Proton-CLI is currently intended for Linux systems.
-
-Typical requirements include:
-
-* Linux
-* `bash` / POSIX shell
-* `wget` or `curl`
-* `git`
-* Wine/Proton dependencies
-* Vulkan support for games requiring DirectX translation
-* An x86_64 system for x86_64 Proton builds
-
-Your GPU and graphics drivers must also support the technologies required by the game.
-
----
-
-## 🎯 Project Goals
-
-The long-term goal is to make Proton much easier to use outside Steam.
-
-Planned ideas include:
-
-* [ ] Automatic Steam game detection
-* [ ] Steam Flatpak detection
-* [ ] Automatic `.exe` discovery
-* [ ] Game profiles
-* [ ] Multiple Proton runtimes
-* [ ] Runtime switching
-* [ ] Automatic configuration
-* [ ] Better Vulkan/DXVK diagnostics
-* [ ] Prefix management
-* [ ] Game management commands
-* [ ] Performance profiles
-* [ ] Better error messages
-* [ ] Automatic updates
-* [ ] Optional GUI
-* [ ] Integration with `umu`
-* [ ] Screenshot and debugging utilities
-
----
-
-## ⚡ Why Proton-CLI?
-
-Steam provides an excellent graphical interface for Proton, but sometimes you simply want to run a Windows application from a terminal.
-
-For example:
-
-```bash
-proton-cli run game.exe
-```
-
-instead of opening a launcher first.
-
-This makes Proton easier to use for:
-
-* Scripts
-* Custom launchers
-* Desktop shortcuts
-* Game managers
-* Servers
-* Automation
-* Linux power users
-* Minimal environments
-
----
-
-## 🔬 Development
-
-This project is currently in an early stage.
-
-The architecture may change significantly as Proton-CLI evolves.
-
-If you want to experiment with the project:
-
-```bash
-git clone https://github.com/Lh29007/proton-cli.git
-cd proton-cli
-chmod +x proton-cli
-./proton-cli doctor
-```
-
-Bug reports, ideas and contributions are welcome.
-
----
-
-## 🤝 Contributing
-
-Contributions are welcome.
-
-Before submitting a pull request:
-
-1. Test your changes on Linux.
-2. Keep the shell scripts portable where possible.
-3. Avoid committing Proton runtimes or game prefixes.
-4. Keep generated files out of the repository.
-5. Explain what your change does.
-
----
-
-## ⚠️ Disclaimer
-
-Proton-CLI is an independent community project.
-
-It is **not affiliated with or endorsed by Valve Corporation**.
-
-Proton itself is developed by Valve and contributors.
-
-Proton-CLI does not redistribute proprietary Steam game files.
-
-Users are responsible for obtaining and using their own games and software legally.
-
----
-
-## 📜 License
-
-This project is released under the **MIT License**.
-
-See [`LICENSE`](LICENSE) for details.
-
----
-
-## ⭐ Support the Project
-
-If you find Proton-CLI useful:
-
-⭐ Star the repository
-🐛 Report bugs
-💡 Suggest features
-🔧 Contribute improvements
-
-Every contribution helps make Proton easier to use outside Steam.
-
----
-
-**Proton-CLI — Proton from the terminal.**
+Proton-CLI is an independent community project. It is not affiliated with or
+endorsed by Valve Corporation.
