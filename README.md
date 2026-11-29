@@ -1,14 +1,12 @@
 # Proton-CLI
 
-Proton-CLI runs Windows programs and games with Proton (GE-Proton) from the
-command line, without the Steam client.
+Run Windows games and programs with Proton from the terminal, without opening
+Steam first. Steam is great. It is also a lot of window for a single `.exe`.
 
-Status: early development. Commands and file layout may change.
+Status: early development. Commands and file layout may change, and the
+prefixes may judge you for it.
 
-## Installation
-
-Download the installer, then run it with sudo. It installs `proton-cli` to
-`/usr/local/bin`.
+## Install
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/install.sh -o install.sh
@@ -23,84 +21,85 @@ cd ProtonCLI
 sudo sh install.sh
 ```
 
-Check the installation:
+The installer puts `proton-cli` in `/usr/local/bin`. Then check that it works:
 
 ```sh
 proton-cli version
 proton-cli doctor
 ```
 
-## Usage
+## Use
 
-Install the latest GE-Proton runtime:
+Get the latest GE-Proton:
 
 ```sh
 proton-cli install
 ```
 
-Run a Windows program:
+Run something:
 
 ```sh
 proton-cli run "/path/to/game.exe"
 proton-cli run "/path/to/setup.exe" /S
 ```
 
-Other commands:
+Everything else:
 
 ```sh
 proton-cli update               # update GE-Proton
-proton-cli list                 # list installed runtimes and prefixes
+proton-cli list                 # installed runtimes and prefixes
 proton-cli remove <runtime>     # remove a runtime
 proton-cli prefix <name>        # create a prefix
 proton-cli doctor               # check the system
-proton-cli version              # show the version
-proton-cli uninstall            # remove proton-cli and its data (uses sudo)
-proton-cli help                 # show the usage
+proton-cli version              # print the version
+proton-cli uninstall            # remove everything (asks for sudo)
+proton-cli help                 # print the usage
 ```
 
 ## How it works
 
-- `run` names the prefix after the executable, without its extension. For
-  `game.exe`, the prefix is `~/.local/share/proton-cli/prefixes/game`.
-- Each game has its own Wine prefix, so Windows settings do not mix between games.
-- Program output is written to a log file, which is printed when the program exits.
-  The log for `game.exe` is `~/.local/share/proton-cli/logs/game.log`.
-- `run` waits until the program exits.
+Each program gets its own Wine prefix, named after the executable without its
+extension. So `game.exe` lives in `prefixes/game`, and its settings never
+leak into the next game. Good manners for Windows software.
 
-## Files
+Output goes to a log file, which is printed when the program exits. For
+`game.exe` that is `logs/game.log`. `run` waits until the program closes, so
+it is a good idea to keep the terminal open.
 
-| Path | Content |
+## Where things live
+
+| Path | What is there |
 | --- | --- |
-| `~/.local/share/proton-cli/runtimes/` | installed Proton runtimes |
+| `~/.local/share/proton-cli/runtimes/` | Proton runtimes |
 | `~/.local/share/proton-cli/prefixes/` | one Wine prefix per program |
-| `~/.local/share/proton-cli/cache/` | downloaded release metadata |
+| `~/.local/share/proton-cli/cache/` | release metadata |
 | `~/.local/share/proton-cli/logs/` | one log per program |
-| `~/.config/proton-cli/` | created on first run; not used yet |
+| `~/.config/proton-cli/` | created on first run, not used yet |
 
-`proton-cli doctor` prints these paths for your system.
+`proton-cli doctor` prints the same paths for your machine.
 
 ## Requirements
 
 - Linux on x86_64 or aarch64
-- `curl`, `tar`, `gzip`, `file` and `git` (checked by `doctor`)
-- Graphics drivers that support what the program needs (Vulkan for DirectX translation)
+- `curl`, `tar`, `gzip`, `file` and `git`. `doctor` checks them, so it will tell you.
+- Graphics drivers that handle what the game asks for. Vulkan helps for DirectX games.
 
-## Limitations
+## Known limitations
 
-- The runtime archive is checked for a valid format, but not for a checksum or signature.
-- Prefixes cannot yet be deleted or reset through the CLI.
-- Only one runtime is used at a time: `run` picks the first runtime found.
+- Runtime downloads are checked for a valid archive, not a checksum or signature.
+- You cannot delete or reset a prefix from the CLI yet. Do it by hand for now.
+- `run` uses the first runtime it finds. Picking one per program is planned.
 
 ## Planned
 
-- Steam game detection
-- Choosing a runtime per program
+- Steam game detection, so you do not have to type paths
+- A runtime per program
 - Prefix reset and deletion
-- Integration with protontricks or umu
+- protontricks or umu integration
 
 ## License
 
 MIT. See [LICENSE](LICENSE).
 
-Proton-CLI is an independent community project. It is not affiliated with or
-endorsed by Valve Corporation.
+Proton-CLI is an independent community project. Valve did not write it, approve
+it, or hear about it before it existed.
