@@ -2,324 +2,164 @@
 
 set -eu
 
-# ============================================================
-
-# PROTON-CLI INSTALLER
-
-# Version 0.5.2
-
-# ============================================================
-
 VERSION="0.5.2"
-
-REPO="Lh29007/ProtonCLI"
 RAW_URL="https://raw.githubusercontent.com/Lh29007/ProtonCLI/main/proton-cli"
 
 INSTALL_DIR="/usr/local/bin"
 INSTALL_PATH="$INSTALL_DIR/proton-cli"
 
-# ============================================================
+info() {
+    printf '[+] %s\n' "$*"
+}
 
-# Root check
+ok() {
+    printf '[OK] %s\n' "$*"
+}
 
-# ============================================================
+error() {
+    printf '[ERROR] %s\n' "$*" >&2
+    exit 1
+}
 
+# The installer writes to /usr/local/bin and must run as root.
 if [ "$(id -u)" -ne 0 ]; then
-echo ""
-echo "[ERROR] This installer must be run with sudo."
-echo ""
-echo "Usage:"
-echo "  sudo ./install.sh"
-echo ""
-exit 1
+    printf '\n[ERROR] This installer must be run with sudo.\n\nUsage: sudo sh install.sh\n' >&2
+    exit 1
 fi
 
-# ============================================================
-
-# Detect real user
-
-# ============================================================
-
+# Keep application data owned by the invoking user when sudo is used.
 if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
-REAL_USER="$SUDO_USER"
+    REAL_USER="$SUDO_USER"
 else
-REAL_USER="root"
+    REAL_USER="root"
+fi
+
+if ! command -v getent >/dev/null 2>&1 || ! command -v cut >/dev/null 2>&1; then
+    error "Required system tools 'getent' and 'cut' are missing."
 fi
 
 REAL_HOME="$(getent passwd "$REAL_USER" | cut -d: -f6)"
-
-if [ -z "$REAL_HOME" ]; then
-echo "[ERROR] Unable to determine the HOME directory of $REAL_USER."
-exit 1
-fi
-
-# ============================================================
-
-# Proton-CLI directories
-
-# ============================================================
+[ -n "$REAL_HOME" ] || error "Unable to determine the HOME directory of $REAL_USER."
 
 DATA_DIR="$REAL_HOME/.local/share/proton-cli"
 CONFIG_DIR="$REAL_HOME/.config/proton-cli"
 
-RUNTIMES_DIR="$DATA_DIR/runtimes"
-PREFIXES_DIR="$DATA_DIR/prefixes"
-GAMES_DIR="$DATA_DIR/games"
-CACHE_DIR="$DATA_DIR/cache"
-LOGS_DIR="$DATA_DIR/logs"
+printf '\n=============================================\n'
+printf ' Proton-CLI v%s installer\n' "$VERSION"
+printf '=============================================\n\n'
+printf 'User         : %s\n' "$REAL_USER"
+printf 'Source       : %s\n' "$RAW_URL"
+printf 'Installation : %s\n\n' "$INSTALL_PATH"
 
-# ============================================================
-
-# Functions
-
-# ============================================================
-
-error() {
-echo ""
-echo "[ERROR] $*"
-echo ""
-exit 1
-}
-
-ok() {
-echo "[OK] $*"
-}
-
-info() {
-echo "[+] $*"
-}
-
-# ============================================================
-
-# Header
-
-# ============================================================
-
-echo ""
-echo "============================================="
-echo " Proton-CLI v$VERSION"
-echo " Ultimate Installer"
-echo "============================================="
-echo ""
-echo "User        : $REAL_USER"
-echo "Source      : $RAW_URL"
-echo "Installation: $INSTALL_PATH"
-echo ""
-
-# ============================================================
-
-# Dependency check
-
-# ============================================================
-
+# Install missing dependencies on Debian/Ubuntu.
 info "Checking dependencies..."
+MISSING_PACKAGES=""
 
-APT_PACKAGES=""
+for package in curl tar gzip grep coreutils; do
+    case "$package" in
+        coreutils)
+            for command_name in head cut cp mv chmod chown mkdir rm; do
+                if ! command -v "$command_name" >/dev/null 2>&1; then
+                    MISSING_PACKAGES="$MISSING_PACKAGES coreutils"
+                    break
+                fi
+            done
+            ;;
+        *)
+            if ! command -v "$package" >/dev/null 2>&1; then
+                MISSING_PACKAGES="$MISSING_PACKAGES $package"
+            fi
+            ;;
+    esac
+done
 
-if ! command -v curl >/dev/null 2>&1; then
-APT_PACKAGES="$APT_PACKAGES curl"
+if [ -n "$MISSING_PACKAGES" ]; then
+    if ! command -v apt-get >/dev/null 2>&1; then
+        error "Missing dependencies:$MISSING_PACKAGES. Install them manually; this installer currently supports automatic dependency installation through apt-get."
+    fi
+
+    info "Installing missing packages:$MISSING_PACKAGES"
+    apt-get update
+    # Package names are fixed above; intentional word splitting.
+    # shellcheck disable=SC2086
+    apt-get install -y $MISSING_PACKAGES
 fi
 
-if ! command -v tar >/dev/null 2>&1; then
-APT_PACKAGES="$APT_PACKAGES tar"
-fi
-
-if ! command -v gzip >/dev/null 2>&1; then
-APT_PACKAGES="$APT_PACKAGES gzip"
-fi
-
-if [ -n "$APT_PACKAGES" ]; then
-if ! command -v apt-get >/dev/null 2>&1; then
-error "Required dependencies are missing and apt-get is not available."
-fi
-
-info "Installing missing dependencies..."
-
-apt-get update
-
-# shellcheck disable=SC2086
-
-apt-get install -y $APT_PACKAGES
-fi
-
-if ! command -v curl >/dev/null 2>&1; then
-error "curl is still missing after installation."
-fi
-
-if ! command -v tar >/dev/null 2>&1; then
-error "tar is still missing after installation."
-fi
-
+for command_name in curl tar gzip grep head sh mktemp cp mv chmod chown mkdir rm id getent cut; do
+    command -v "$command_name" >/dev/null 2>&1 || error "Required command is still missing: $command_name"
+done
 ok "Dependencies available."
 
-# ============================================================
+# Create application directories and assign them to the real user.
+info "Creating Proton-CLI directories..."
+mkdir -p \
+    "$DATA_DIR/runtimes" \
+    "$DATA_DIR/prefixes" \
+    "$DATA_DIR/games" \
+    "$DATA_DIR/cache" \
+    "$DATA_DIR/logs" \
+    "$CONFIG_DIR"
 
-# Create directories
+REAL_GROUP="$(id -gn "$REAL_USER")"
+chown -R "$REAL_USER:$REAL_GROUP" "$DATA_DIR" "$CONFIG_DIR"
+chmod 755 "$DATA_DIR" "$CONFIG_DIR"
+ok "Directories ready."
 
-# ============================================================
-
-info "Creating Proton-CLI directory structure..."
-
-mkdir -p "$RUNTIMES_DIR"
-mkdir -p "$PREFIXES_DIR"
-mkdir -p "$GAMES_DIR"
-mkdir -p "$CACHE_DIR"
-mkdir -p "$LOGS_DIR"
-mkdir -p "$CONFIG_DIR"
-
-# ============================================================
-
-# Permissions
-
-# ============================================================
-
-chown -R "$REAL_USER":"$(id -gn "$REAL_USER")" "$DATA_DIR"
-chown -R "$REAL_USER":"$(id -gn "$REAL_USER")" "$CONFIG_DIR"
-
-chmod 755 "$DATA_DIR"
-chmod 755 "$CONFIG_DIR"
-
-ok "Directory structure created."
-
-# ============================================================
-
-# Download
-
-# ============================================================
-
+# Download to a temporary file, validate it, then replace the installed
+# command atomically so a failed update does not destroy a working install.
 TMP_FILE="$(mktemp)"
+TMP_INSTALL="$INSTALL_DIR/.proton-cli.$$"
 
 cleanup() {
-rm -f "$TMP_FILE"
+    rm -f "$TMP_FILE" "$TMP_INSTALL"
 }
+trap cleanup EXIT HUP INT TERM
 
-trap cleanup EXIT INT TERM
-
-echo ""
-info "Downloading from GitHub..."
-echo ""
-echo "$RAW_URL"
-echo ""
-
-if ! curl 
---fail 
---location 
---show-error 
---silent 
---retry 3 
---connect-timeout 15 
---output "$TMP_FILE" 
-"$RAW_URL"
+info "Downloading proton-cli from GitHub..."
+if ! curl \
+    --fail \
+    --location \
+    --show-error \
+    --silent \
+    --retry 3 \
+    --connect-timeout 15 \
+    --output "$TMP_FILE" \
+    "$RAW_URL"
 then
-error "Unable to download proton-cli from GitHub."
+    error "Unable to download proton-cli from GitHub."
 fi
 
-if [ ! -s "$TMP_FILE" ]; then
-error "The downloaded file is empty."
-fi
+[ -s "$TMP_FILE" ] || error "The downloaded file is empty."
 
-ok "Download completed."
-
-# ============================================================
-
-# Validate downloaded file
-
-# ============================================================
-
-echo ""
-info "Validating downloaded file..."
-
-if ! head -n 1 "$TMP_FILE" | grep -q '^#!/bin/sh'; then
-error "proton-cli does not appear to be a valid /bin/sh script."
+info "Validating downloaded script..."
+if [ "$(head -n 1 "$TMP_FILE")" != '#!/bin/sh' ]; then
+    error "Downloaded file does not have the expected /bin/sh shebang."
 fi
 
 if ! grep -q 'usage()' "$TMP_FILE" || ! grep -q 'install_ge()' "$TMP_FILE"; then
-error "The downloaded proton-cli is invalid or incomplete."
+    error "Downloaded proton-cli is invalid or incomplete."
 fi
 
-if ! sh -n "$TMP_FILE"; then
-error "proton-cli contains a syntax error."
-fi
+sh -n "$TMP_FILE" || error "Downloaded proton-cli contains a shell syntax error."
+ok "Downloaded script passed validation."
 
-ok "Syntax is valid."
-
-# ============================================================
-
-# Installation
-
-# ============================================================
-
-echo ""
 info "Installing proton-cli..."
-
 mkdir -p "$INSTALL_DIR"
+cp "$TMP_FILE" "$TMP_INSTALL"
+chmod 755 "$TMP_INSTALL"
+mv -f "$TMP_INSTALL" "$INSTALL_PATH"
 
-cp "$TMP_FILE" "$INSTALL_PATH"
+[ -x "$INSTALL_PATH" ] || error "Installed command is not executable."
+sh -n "$INSTALL_PATH" || error "Installed command failed its syntax check."
+ok "Installed proton-cli to $INSTALL_PATH."
 
-chmod 755 "$INSTALL_PATH"
-
-ok "proton-cli installed to $INSTALL_PATH."
-
-# ============================================================
-
-# Final verification
-
-# ============================================================
-
-echo ""
-info "Verifying installation..."
-
-if [ ! -x "$INSTALL_PATH" ]; then
-error "The installed file is not executable."
-fi
-
-if ! sh -n "$INSTALL_PATH"; then
-rm -f "$INSTALL_PATH"
-error "The installed file contains a syntax error."
-fi
-
-ok "Installation verified."
-
-# ============================================================
-
-# User permissions
-
-# ============================================================
-
-chown "$REAL_USER":"$(id -gn "$REAL_USER")" "$DATA_DIR"
-chown "$REAL_USER":"$(id -gn "$REAL_USER")" "$CONFIG_DIR"
-
-# ============================================================
-
-# Finish
-
-# ============================================================
-
-echo ""
-echo "============================================="
-echo " Proton-CLI installed successfully"
-echo "============================================="
-echo ""
-echo "Command:"
-echo "  proton-cli"
-echo ""
-echo "Version:"
-echo "  proton-cli version"
-echo ""
-echo "Diagnostics:"
-echo "  proton-cli doctor"
-echo ""
-echo "Install GE-Proton:"
-echo "  proton-cli install"
-echo ""
-echo "Data:"
-echo "  $DATA_DIR"
-echo ""
-echo "Configuration:"
-echo "  $CONFIG_DIR"
-echo ""
-echo "Uninstall:"
-echo "  sudo proton-cli uninstall"
-echo ""
-echo "Installation complete."
-echo ""
+printf '\n=============================================\n'
+printf ' Proton-CLI installed successfully\n'
+printf '=============================================\n\n'
+printf 'Commands:\n'
+printf '  proton-cli version\n'
+printf '  proton-cli doctor\n'
+printf '  proton-cli install       # Install GE-Proton\n'
+printf '\nData:          %s\n' "$DATA_DIR"
+printf 'Configuration: %s\n' "$CONFIG_DIR"
+printf '\nTo uninstall: sudo proton-cli uninstall\n\n'
